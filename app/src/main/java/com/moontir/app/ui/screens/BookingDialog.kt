@@ -179,9 +179,10 @@ fun BookingDialog(
     val isEmergencyBooking = selectedServices.any { it.group == "emergency" }
     val isSpecialCareBooking = selectedServices.any { it.group == "special" }
 
-    var step1Category by remember(initialService) {
+    var step1Category by remember(initialService, isOpen) {
         mutableStateOf(if (initialService?.group == "emergency") "emergency" else "all")
     }
+    var step1SearchQuery by remember(isOpen) { mutableStateOf("") }
 
     fun toggleService(service: Service) {
         when (service.group) {
@@ -460,10 +461,10 @@ fun BookingDialog(
                             Text(
                                 text = stepTitle,
                                 color = colors.onSurface,
-                                fontSize = 24.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Black
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             val stepSubtitle = when (step) {
                                 3 -> strings.dragPinHint
                                 6 -> if (selectedPaymentMethod == "card") strings.cardPayment else strings.qrisPayment
@@ -472,7 +473,7 @@ fun BookingDialog(
                             Text(
                                 text = stepSubtitle,
                                 color = colors.muted,
-                                fontSize = 13.sp
+                                fontSize = 14.sp
                             )
                         }
                     }
@@ -626,56 +627,76 @@ fun BookingDialog(
                             }
                         }
 
-                        // Category Filter Chips
-                        item(key = "step1_category_chips") {
+                        // Search Bar + Sort Category Dropdown Button
+                        item(key = "step1_search_and_sort") {
                             val filterGroups = listOf(
-                                "all" to if (isIndonesian) "SEMUA" else "ALL",
-                                "emergency" to strings.groupEmergency.uppercase(),
-                                "car_service" to strings.groupCarService.uppercase(),
-                                "detail" to strings.groupDetail.uppercase(),
-                                "special" to strings.groupSpecial.uppercase()
+                                "all" to if (isIndonesian) "Semua Layanan" else "All Services",
+                                "emergency" to strings.groupEmergency,
+                                "car_service" to strings.groupCarService,
+                                "detail" to strings.groupDetail,
+                                "special" to strings.groupSpecial
                             )
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(vertical = 4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                items(filterGroups, key = { it.first }) { (key, label) ->
-                                    val isSelected = step1Category == key
-                                    val chipColor = if (isSelected) colors.brand else colors.surfaceTertiary
-                                    val textColor = if (isSelected) colors.onBrand else colors.onSurface
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = chipColor,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (isSelected) chipColor else colors.border),
-                                        modifier = Modifier.clickable { step1Category = key }
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = textColor,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                            letterSpacing = 1.sp,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
+                                OutlinedTextField(
+                                    value = step1SearchQuery,
+                                    onValueChange = { step1SearchQuery = it },
+                                    placeholder = { Text(strings.searchServices, color = colors.muted, fontSize = 14.sp) },
+                                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted) },
+                                    trailingIcon = {
+                                        if (step1SearchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { step1SearchQuery = "" }) {
+                                                Icon(Icons.Outlined.Close, contentDescription = "Clear", tint = colors.muted)
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = colors.surfaceTertiary,
+                                        unfocusedContainerColor = colors.surfaceTertiary,
+                                        focusedBorderColor = colors.brand,
+                                        unfocusedBorderColor = colors.border,
+                                        focusedTextColor = colors.onSurface,
+                                        unfocusedTextColor = colors.onSurface
+                                    ),
+                                    modifier = Modifier.weight(1f).height(52.dp)
+                                )
+
+                                MoontirCategorySortButton(
+                                    selectedCategory = step1Category,
+                                    options = filterGroups,
+                                    contentDescription = if (isIndonesian) "Sortir kategori layanan" else "Sort service categories",
+                                    onSelectCategory = { step1Category = it }
+                                )
                             }
                         }
 
-                        // Render Services Grouped by Category
+                        // Render Services Grouped by Category (filtered by search query + sort dropdown)
+                        val step1Query = step1SearchQuery.trim().lowercase()
                         val displayCategories = if (step1Category == "all") {
                             listOf("emergency", "car_service", "detail", "special")
                         } else {
                             listOf(step1Category)
                         }
+                        var hasAnyStep1Match = false
 
                         displayCategories.forEach { catKey ->
                             val list = when (catKey) {
                                 "car_service" -> services.filter { it.group == "car_service" || it.group == "light" }
                                 else -> services.filter { it.group == catKey }
+                            }.filter { service ->
+                                if (step1Query.isEmpty()) true
+                                else {
+                                    val haystack = "${service.name} ${service.nameId} ${service.description} ${service.descriptionId} ${service.category} ${service.categoryId}".lowercase()
+                                    haystack.contains(step1Query)
+                                }
                             }
                             if (list.isNotEmpty()) {
+                                hasAnyStep1Match = true
                                 item(key = "step1_cat_title_$catKey") {
                                     val title = when (catKey) {
                                         "emergency" -> strings.groupEmergency.uppercase() + (if (isIndonesian) " (SIAGA 24/7)" else " (24/7 ASSIST)")
@@ -686,9 +707,9 @@ fun BookingDialog(
                                     Text(
                                         text = title,
                                         color = colors.onSurfaceSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Black,
-                                        letterSpacing = 1.4.sp,
+                                        letterSpacing = 1.2.sp,
                                         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                                     )
                                 }
@@ -701,6 +722,36 @@ fun BookingDialog(
                                         isSelected = isSelected,
                                         onBookClick = { toggleService(service) }
                                     )
+                                }
+                            }
+                        }
+
+                        if (!hasAnyStep1Match) {
+                            item(key = "step1_empty_search") {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.surfaceTertiary,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(24.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = colors.muted,
+                                            modifier = Modifier.size(30.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = if (isIndonesian) "Tidak ada layanan cocok" else "No matching services",
+                                            color = colors.onSurface,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }

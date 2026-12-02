@@ -45,14 +45,14 @@ fun GarageScreen(
                 Text(
                     text = strings.garage.replaceFirstChar { it.uppercase() },
                     color = colors.onSurface,
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = strings.myVehicles,
                     color = colors.muted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         }

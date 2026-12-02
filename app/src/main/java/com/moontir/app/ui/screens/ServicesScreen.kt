@@ -7,18 +7,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moontir.app.data.model.Service
+import com.moontir.app.ui.components.MoontirCategorySortButton
 import com.moontir.app.ui.components.MoontirServiceCard
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
@@ -39,19 +38,17 @@ fun ServicesScreen(
     var serviceForDetail by remember { mutableStateOf<Service?>(null) }
 
     val filterGroups = listOf(
-        "all" to if (isIndonesian) "SEMUA" else "ALL",
-        "emergency" to strings.groupEmergency.uppercase(),
-        "car_service" to strings.groupCarService.uppercase(),
-        "detail" to strings.groupDetail.uppercase(),
-        "special" to strings.groupSpecial.uppercase()
+        "all" to if (isIndonesian) "Semua Layanan" else "All Services",
+        "emergency" to strings.groupEmergency,
+        "car_service" to strings.groupCarService,
+        "detail" to strings.groupDetail,
+        "special" to strings.groupSpecial
     )
 
     val q = searchQuery.trim().lowercase()
-    val activeFilter = if (q.isNotEmpty()) "all" else selectedFilter
-
     val filteredServices = services.filter { service ->
-        if (activeFilter != "all") {
-            val matches = service.group == activeFilter || (activeFilter == "car_service" && service.group == "light")
+        if (selectedFilter != "all") {
+            val matches = service.group == selectedFilter || (selectedFilter == "car_service" && service.group == "light")
             if (!matches) return@filter false
         }
         if (q.isEmpty()) return@filter true
@@ -74,112 +71,56 @@ fun ServicesScreen(
                 Text(
                     text = strings.services.replaceFirstChar { it.uppercase() },
                     color = colors.onSurface,
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = if (isIndonesian) "Pilih perawatan yang sesuai kendaraanmu." else "Find the right care package for your car.",
                     color = colors.muted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         }
 
-        // Search Bar
+        // Search Bar + Sort Dropdown Button
         item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(strings.searchServices, color = colors.muted, fontSize = 14.sp) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = colors.muted)
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = colors.surfaceTertiary,
-                    unfocusedContainerColor = colors.surfaceTertiary,
-                    focusedBorderColor = colors.brand,
-                    unfocusedBorderColor = colors.border,
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface
-                ),
-                modifier = Modifier.fillMaxWidth().height(52.dp)
-            )
-        }
-
-        // All Category Filters (non-scrolling FlowRow, with distinct "ALL" reset button)
-        item {
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                filterGroups.forEach { (key, label) ->
-                    val isSelected = selectedFilter == key
-                    val isAllButton = key == "all"
-
-                    val chipShape = if (isAllButton) RoundedCornerShape(10.dp) else RoundedCornerShape(20.dp)
-                    val chipBg = when {
-                        isAllButton && isSelected -> colors.onSurface
-                        isAllButton -> colors.surfaceSecondary
-                        isSelected -> colors.brand
-                        else -> colors.surfaceTertiary
-                    }
-                    val chipBorder = when {
-                        isAllButton && isSelected -> colors.onSurface
-                        isAllButton -> colors.borderStrong
-                        isSelected -> colors.brand
-                        else -> colors.border
-                    }
-                    val chipTextColor = when {
-                        isAllButton && isSelected -> colors.surface
-                        isAllButton -> colors.onSurface
-                        isSelected -> colors.onBrand
-                        else -> colors.onSurface
-                    }
-
-                    Surface(
-                        shape = chipShape,
-                        color = chipBg,
-                        border = androidx.compose.foundation.BorderStroke(
-                            width = if (isAllButton) 1.5.dp else 1.dp,
-                            color = chipBorder
-                        ),
-                        modifier = Modifier.clickable { selectedFilter = key }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(
-                                horizontal = if (isAllButton) 16.dp else 12.dp,
-                                vertical = if (isAllButton) 9.dp else 8.dp
-                            )
-                        ) {
-                            if (isAllButton) {
-                                Icon(
-                                    imageVector = Icons.Outlined.GridView,
-                                    contentDescription = null,
-                                    tint = chipTextColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(strings.searchServices, color = colors.muted, fontSize = 14.sp) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", tint = colors.muted)
                             }
-                            Text(
-                                text = label,
-                                color = chipTextColor,
-                                fontSize = if (isAllButton) 11.sp else 10.sp,
-                                fontWeight = FontWeight.Black,
-                                letterSpacing = 1.sp
-                            )
                         }
-                    }
-                }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceTertiary,
+                        unfocusedContainerColor = colors.surfaceTertiary,
+                        focusedBorderColor = colors.brand,
+                        unfocusedBorderColor = colors.border,
+                        focusedTextColor = colors.onSurface,
+                        unfocusedTextColor = colors.onSurface
+                    ),
+                    modifier = Modifier.weight(1f).height(52.dp)
+                )
+
+                MoontirCategorySortButton(
+                    selectedCategory = selectedFilter,
+                    options = filterGroups,
+                    contentDescription = if (isIndonesian) "Sortir kategori layanan" else "Sort service categories",
+                    onSelectCategory = { selectedFilter = it }
+                )
             }
         }
 
@@ -240,9 +181,9 @@ fun ServicesScreen(
                         Text(
                             text = groupTitle.uppercase(),
                             color = colors.onSurface,
-                            fontSize = 11.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Black,
-                            letterSpacing = 1.6.sp,
+                            letterSpacing = 1.2.sp,
                             modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                         )
                     }

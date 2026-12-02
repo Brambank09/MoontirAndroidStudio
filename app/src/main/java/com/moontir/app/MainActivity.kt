@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                                         savedCard = savedCard,
                                                         busy = isBusy,
                                                         onUpdateName = { viewModel.updateProfile(it) },
-                                                        onSelectTheme = { viewModel.setThemeMode(it) },
+                                                        onSelectTheme = { viewModel.setThemeMode(it, hasLightSensor = ambientLight.hasSensor) },
                                                         onToggleLanguage = { viewModel.toggleLanguage() },
                                                         onUpdateBaseUrl = { viewModel.updateBaseUrl(it) },
                                                         onToggleMockMode = { viewModel.toggleMockMode(it) },

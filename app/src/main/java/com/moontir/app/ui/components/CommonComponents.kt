@@ -14,11 +14,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -375,6 +379,79 @@ fun MoontirTextField(
 }
 
 @Composable
+fun MoontirCategorySortButton(
+    selectedCategory: String,
+    options: List<Pair<String, String>>,
+    contentDescription: String,
+    onSelectCategory: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MoontirTheme.colors
+    var expanded by remember { mutableStateOf(false) }
+    val isFiltered = selectedCategory != "all"
+
+    Box(modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = if (isFiltered) colors.brand else colors.surfaceTertiary,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                if (isFiltered) colors.brand else colors.border
+            ),
+            modifier = Modifier
+                .size(52.dp)
+                .clickable(role = Role.Button) { expanded = true }
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Sort,
+                    contentDescription = contentDescription,
+                    tint = if (isFiltered) colors.onBrand else colors.onSurface,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = colors.surfaceSecondary
+        ) {
+            options.forEach { (key, label) ->
+                val isSelected = selectedCategory == key
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            color = if (isSelected) colors.brand else colors.onSurface,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = colors.brand,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else null,
+                    onClick = {
+                        onSelectCategory(key)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun MoontirCategoryCircle(
     icon: ImageVector,
     label: String,
@@ -385,7 +462,7 @@ fun MoontirCategoryCircle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .width(100.dp)
+            .width(108.dp)
             .clickable { onClick() }
     ) {
         Box(
@@ -407,9 +484,10 @@ fun MoontirCategoryCircle(
         Text(
             text = label.uppercase(),
             color = colors.onSurface,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Black,
-            letterSpacing = 1.1.sp,
+            letterSpacing = 0.8.sp,
             textAlign = TextAlign.Center,
             maxLines = 2
         )
@@ -657,12 +735,12 @@ fun MoontirOrderCard(
                 // Status Pill
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (isCompleted) colors.brand else colors.brandTertiary,
+                    color = if (isCompleted) colors.brand else colors.surfaceSecondary,
                     border = androidx.compose.foundation.BorderStroke(1.dp, if (isCompleted) colors.brand else colors.borderStrong)
                 ) {
                     Text(
                         text = if (isCompleted) strings.completed.uppercase() else strings.inService.uppercase(),
-                        color = Color.White,
+                        color = if (isCompleted) colors.onBrand else colors.onSurface,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.sp,

@@ -117,14 +117,14 @@ fun OrdersScreen(
                 Text(
                     text = strings.orders.replaceFirstChar { it.uppercase() },
                     color = colors.onSurface,
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = if (strings.language == "ID") "Every dispatch and invoice in one place." else "Semua dispatch dan invoice kamu.",
                     color = colors.muted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         }

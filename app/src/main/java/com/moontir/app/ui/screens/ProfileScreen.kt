@@ -76,14 +76,14 @@ fun ProfileScreen(
                 Text(
                     text = strings.profile.replaceFirstChar { it.uppercase() },
                     color = colors.onSurface,
-                    fontSize = 26.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = if (strings.language == "ID") "Manage your account and Moontir preferences." else "Kelola akun dan preferensi Moontir.",
                     color = colors.muted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         }
@@ -163,8 +163,8 @@ fun ProfileScreen(
                     // Connection Mode: Standalone (Offline) vs Remote Server
                     SettingRow(
                         icon = Icons.Outlined.CloudSync,
-                        title = if (strings.language == "ID") "Mode Server" else "Connection Mode",
-                        value = if (isMockMode) (if (strings.language == "ID") "Standalone (Offline)" else "Standalone (Offline)") else "Remote Server",
+                        title = if (currentLanguage == "id") "Mode Server" else "Connection Mode",
+                        value = if (isMockMode) "Standalone (Offline)" else "Remote Server",
                         showArrow = true,
                         onClick = { onToggleMockMode(!isMockMode) }
                     )

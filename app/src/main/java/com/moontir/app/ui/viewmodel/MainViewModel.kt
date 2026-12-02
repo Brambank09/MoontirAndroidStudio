@@ -83,13 +83,21 @@ class MainViewModel : ViewModel() {
         _toastMessage.value = if (next == "id") "Bahasa diganti ke Bahasa Indonesia" else "Language switched to English"
     }
 
-    fun setThemeMode(mode: String) {
+    fun setThemeMode(mode: String, hasLightSensor: Boolean = true) {
         val valid = when (mode) {
             "auto", "system", "dark", "light" -> mode
             else -> "system"
         }
         sessionManager.setTheme(valid)
         val isId = language.value == "id"
+        if (valid == "auto" && !hasLightSensor) {
+            _toastMessage.value = if (isId) {
+                "Sensor cahaya tidak tersedia, menggunakan tema sistem."
+            } else {
+                "Light sensor unavailable, using system theme."
+            }
+            return
+        }
         val label = when (valid) {
             "auto" -> if (isId) "Auto (Sensor Cahaya)" else "Auto (Light Sensor)"
             "dark" -> if (isId) "Gelap" else "Dark"
@@ -389,13 +397,13 @@ class MainViewModel : ViewModel() {
                 nameId = "Derek Mobil Darurat",
                 category = "Emergency Service",
                 categoryId = "Layanan Darurat",
-                description = "24/7 flatbed emergency towing to your preferred workshop or home safely.",
-                descriptionId = "Layanan derek gendong darurat 24/7 ke bengkel pilihan atau rumah dengan aman.",
+                description = "24/7 flatbed emergency towing to your preferred workshop or home safely with maximum range of 20 KMs.",
+                descriptionId = "Layanan derek darurat 24/7 ke bengkel pilihan atau rumah dengan aman dengan jarak maksimal 20 KM.",
                 duration = "30–45 mins arrival",
                 durationId = "30–45 mnt tiba",
-                price = 350000,
+                price = 400000,
                 featured = true,
-                features = listOf("24/7 rapid dispatch", "Flatbed towing", "Up to 15 km included", "Safe harness locking")
+                features = listOf("24/7 rapid dispatch", "Flatbed towing", "Up to 20 km included", "Safe harness locking")
             ),
             Service(
                 id = "emg_jump",

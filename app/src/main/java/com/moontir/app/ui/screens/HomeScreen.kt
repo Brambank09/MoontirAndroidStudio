@@ -40,6 +40,25 @@ import com.moontir.app.ui.components.MoontirServiceCard
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 import com.moontir.app.ui.theme.SubtleEmergencyRed
+import java.util.Calendar
+
+fun getTimeBasedGreeting(hourOfDay: Int, isIndonesian: Boolean): String {
+    return if (isIndonesian) {
+        when (hourOfDay) {
+            in 4..10 -> "Selamat Pagi"
+            in 11..14 -> "Selamat Siang"
+            in 15..17 -> "Selamat Sore"
+            else -> "Selamat Malam"
+        }
+    } else {
+        when (hourOfDay) {
+            in 4..11 -> "Good Morning"
+            in 12..16 -> "Good Afternoon"
+            in 17..20 -> "Good Evening"
+            else -> "Good Night"
+        }
+    }
+}
 
 @Composable
 fun HomeScreen(
@@ -71,20 +90,24 @@ fun HomeScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Welcome Header
+        // Welcome Header (time-aware greeting)
         item {
+            val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val greeting = getTimeBasedGreeting(currentHour, isIndonesian)
             Column {
                 Text(
-                    text = "${strings.hello}, $firstName.",
+                    text = "$greeting, $firstName.",
                     color = colors.onSurface,
-                    fontSize = 22.sp,
+                    fontSize = 26.sp,
+                    lineHeight = 34.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = strings.subtitle,
                     color = colors.onSurfaceSecondary,
-                    fontSize = 14.sp
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp
                 )
             }
         }
@@ -223,14 +246,14 @@ fun HomeScreen(
                 Text(
                     text = strings.exploreCollection,
                     color = colors.onSurface,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 1.5.sp
+                    letterSpacing = 1.2.sp
                 )
                 Text(
                     text = strings.viewAll,
                     color = colors.moonGlow,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onNavigateServices("all") }
                 )
@@ -365,14 +388,14 @@ fun HomeScreen(
                 Text(
                     text = strings.recommendedServices.uppercase(),
                     color = colors.onSurface,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 1.5.sp
+                    letterSpacing = 1.2.sp
                 )
                 Text(
                     text = strings.viewAll,
                     color = colors.moonGlow,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onNavigateServices("all") }
                 )
@@ -400,14 +423,14 @@ fun HomeScreen(
                     Text(
                         text = strings.recentOrders.uppercase(),
                         color = colors.onSurface,
-                        fontSize = 11.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Black,
-                        letterSpacing = 1.5.sp
+                        letterSpacing = 1.2.sp
                     )
                     Text(
                         text = strings.viewAll,
                         color = colors.moonGlow,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { onNavigateOrders() }
                     )

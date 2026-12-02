@@ -408,4 +408,20 @@ class MoontirAppTest {
             )
         )
     }
+
+    @Test
+    fun testTimeBasedGreeting() {
+        // Indonesian
+        assertEquals("Selamat Pagi", com.moontir.app.ui.screens.getTimeBasedGreeting(7, isIndonesian = true))
+        assertEquals("Selamat Siang", com.moontir.app.ui.screens.getTimeBasedGreeting(12, isIndonesian = true))
+        assertEquals("Selamat Sore", com.moontir.app.ui.screens.getTimeBasedGreeting(16, isIndonesian = true))
+        assertEquals("Selamat Malam", com.moontir.app.ui.screens.getTimeBasedGreeting(21, isIndonesian = true))
+        assertEquals("Selamat Malam", com.moontir.app.ui.screens.getTimeBasedGreeting(1, isIndonesian = true))
+
+        // English
+        assertEquals("Good Morning", com.moontir.app.ui.screens.getTimeBasedGreeting(8, isIndonesian = false))
+        assertEquals("Good Afternoon", com.moontir.app.ui.screens.getTimeBasedGreeting(14, isIndonesian = false))
+        assertEquals("Good Evening", com.moontir.app.ui.screens.getTimeBasedGreeting(19, isIndonesian = false))
+        assertEquals("Good Night", com.moontir.app.ui.screens.getTimeBasedGreeting(23, isIndonesian = false))
+    }
 }

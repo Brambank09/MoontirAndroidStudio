@@ -75,7 +75,7 @@ val LightCustomColors = MoontirCustomColors(
     success = StatusSuccess,
     warning = StatusWarning,
     error = StatusError,
-    muted = Color(0xFF8A827A)
+    muted = Color(0xFF635B53)
 )
 
 val LocalMoontirColors = staticCompositionLocalOf { DarkCustomColors }
