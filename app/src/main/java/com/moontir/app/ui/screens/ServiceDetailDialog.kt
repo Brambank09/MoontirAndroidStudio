@@ -27,6 +27,7 @@ import com.moontir.app.ui.components.MoontirButton
 import com.moontir.app.ui.components.formatRupiah
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Dialog popup yang menampilkan deskripsi lengkap, durasi, harga, dan daftar cakupan layanan
 @Composable
 fun ServiceDetailDialog(
     service: Service?,

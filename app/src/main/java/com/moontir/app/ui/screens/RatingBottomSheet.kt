@@ -21,6 +21,7 @@ import com.moontir.app.ui.components.MoontirTextField
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Bottom sheet untuk memberi nilai bintang (1–5) dan ulasan setelah layanan berstatus selesai
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RatingBottomSheet(

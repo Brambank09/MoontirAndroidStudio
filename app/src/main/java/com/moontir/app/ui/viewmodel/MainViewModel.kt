@@ -12,10 +12,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * ViewModel utama aplikasi (arsitektur MVVM) yang menjembatani UI Compose dengan Repository & SessionManager.
+ * Menyimpan state layar aktif, daftar layanan, kendaraan, pesanan, serta menangani aksi asinkron (coroutines)
+ * seperti login, register, kalkulasi harga, geocoding, hingga penyimpanan kartu pembayaran.
+ */
 class MainViewModel : ViewModel() {
     private val sessionManager = MoontirApplication.instance.sessionManager
     private val repository = MoontirApplication.instance.repository
 
+    // State persisten yang langsung memantulkan perubahan dari SessionManager
     val user: StateFlow<User?> = sessionManager.userFlow
     val token: StateFlow<String?> = sessionManager.tokenFlow
     val language: StateFlow<String> = sessionManager.languageFlow
@@ -24,6 +30,7 @@ class MainViewModel : ViewModel() {
     val isMockMode: StateFlow<Boolean> = sessionManager.isMockModeFlow
     val savedCard: StateFlow<SavedCard?> = sessionManager.savedCardFlow
 
+    // State data utama yang dimuat dari repository
     private val _services = MutableStateFlow<List<Service>>(emptyList())
     val services: StateFlow<List<Service>> = _services.asStateFlow()
 
@@ -33,9 +40,11 @@ class MainViewModel : ViewModel() {
     private val _orders = MutableStateFlow<List<Order>>(emptyList())
     val orders: StateFlow<List<Order>> = _orders.asStateFlow()
 
+    // State navigasi tab aktif ("home", "services", "garage", "orders", "profile")
     private val _currentScreen = MutableStateFlow("home")
     val currentScreen: StateFlow<String> = _currentScreen.asStateFlow()
 
+    // State indikator pemuatan awal, proses sibuk tombol, pesan error, dan notifikasi snackbar
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -48,7 +57,7 @@ class MainViewModel : ViewModel() {
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
-    // Active bottom sheets & dialog states
+    // State untuk mengontrol buka/tutup dialog dan bottom sheet global
     val isBookingOpen = MutableStateFlow(false)
     val preselectedService = MutableStateFlow<Service?>(null)
     val selectedServicesFilter = MutableStateFlow("all")
@@ -62,6 +71,7 @@ class MainViewModel : ViewModel() {
     val orderForRating = MutableStateFlow<Order?>(null)
 
     init {
+        // Muat layanan & sesi pengguna segera saat ViewModel pertama kali dibuat
         loadInitialData()
     }
 
@@ -83,6 +93,7 @@ class MainViewModel : ViewModel() {
         _toastMessage.value = if (next == "id") "Bahasa diganti ke Bahasa Indonesia" else "Language switched to English"
     }
 
+    // Mengganti mode tema ("auto", "system", "dark", "light"); memberi peringatan jika sensor cahaya tidak ada
     fun setThemeMode(mode: String, hasLightSensor: Boolean = true) {
         val valid = when (mode) {
             "auto", "system", "dark", "light" -> mode
@@ -164,6 +175,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Memvalidasi input login lalu memanggil repository; jika sukses, tokenFlow terisi dan layar pindah ke Home
     fun login(email: String, pass: String) {
         if (email.isBlank() || pass.isBlank()) {
             _errorMessage.value = "Please complete all fields"
@@ -182,6 +194,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Memvalidasi input pendaftaran akun baru lalu menyimpannya dan otomatis masuk ke dashboard
     fun register(name: String, email: String, pass: String) {
         if (name.isBlank() || email.isBlank() || pass.isBlank()) {
             _errorMessage.value = "Please complete all fields"
@@ -200,6 +213,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Menghapus sesi login dan mengosongkan daftar kendaraan/pesanan di memori agar kembali ke AuthScreen
     fun logout() {
         sessionManager.clearSession()
         _vehicles.value = emptyList()
@@ -221,6 +235,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Menyimpan identitas kartu debit/kredit user secara lokal agar otomatis terisi di form pembayaran
     fun savePaymentCard(cardNumber: String, cardHolder: String, expiry: String, cvv: String) {
         val card = SavedCard(
             cardNumber = formatCardNumber(cardNumber),
@@ -296,6 +311,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Mengirim pesanan booking baru ke repository lalu langsung membuka tab Orders saat berhasil
     fun createOrder(
         serviceId: String,
         vehicleId: String,
@@ -342,6 +358,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Menandai pesanan sebagai selesai sehingga tombol "Beri Nilai Teknisi" terbuka di OrdersScreen & Invoice
     fun completeOrder(order: Order) {
         viewModelScope.launch {
             _isBusy.value = true
@@ -356,6 +373,7 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    // Menyimpan rating bintang (1–5) dan ulasan teks untuk pesanan yang telah selesai
     fun submitRating(order: Order, stars: Int, note: String) {
         viewModelScope.launch {
             _isBusy.value = true

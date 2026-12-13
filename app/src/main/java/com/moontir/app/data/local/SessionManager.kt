@@ -13,11 +13,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Pengelola penyimpanan lokal persisten menggunakan Android SharedPreferences.
+ * Setiap state penting diekspos sebagai StateFlow agar perubahan (login, tema, bahasa, kartu tersimpan)
+ * langsung memicu pembaruan UI secara reaktif tanpa perlu refresh manual.
+ */
 class SessionManager(context: Context) {
+    // File penyimpanan preferensi privat aplikasi bernama "moontir_session_prefs"
     private val prefs: SharedPreferences =
         context.getSharedPreferences("moontir_session_prefs", Context.MODE_PRIVATE)
+    // Converter Gson untuk mengubah objek/daftar Kotlin (User, Vehicle, Order, SavedCard) menjadi string JSON
     private val gson = Gson()
 
+    // Aliran state reaktif untuk token autentikasi, profil user, bahasa, tema, URL server, mode offline, & kartu
     private val _tokenFlow = MutableStateFlow(prefs.getString(KEY_TOKEN, null))
     val tokenFlow: StateFlow<String?> = _tokenFlow.asStateFlow()
 
@@ -33,7 +41,7 @@ class SessionManager(context: Context) {
     private val _baseUrlFlow = MutableStateFlow(prefs.getString(KEY_BASE_URL, BuildConfig.DEFAULT_BASE_URL) ?: BuildConfig.DEFAULT_BASE_URL)
     val baseUrlFlow: StateFlow<String> = _baseUrlFlow.asStateFlow()
 
-    // Default to true so all features run standalone without requiring a local backend server
+    // Default aktifkan mode Standalone (true) agar seluruh fitur langsung bisa dipakai tanpa server backend
     private val _isMockModeFlow = MutableStateFlow(prefs.getBoolean(KEY_MOCK_MODE, true))
     val isMockModeFlow: StateFlow<Boolean> = _isMockModeFlow.asStateFlow()
 
@@ -42,11 +50,13 @@ class SessionManager(context: Context) {
 
     fun getToken(): String? = prefs.getString(KEY_TOKEN, null)
 
+    // Menyimpan token JWT/lokal ke SharedPreferences dan memperbarui tokenFlow
     fun saveToken(token: String) {
         prefs.edit().putString(KEY_TOKEN, token).apply()
         _tokenFlow.value = token
     }
 
+    // Menghapus token dan profil user saat logout agar aplikasi kembali ke AuthScreen
     fun clearSession() {
         prefs.edit()
             .remove(KEY_TOKEN)
@@ -56,6 +66,7 @@ class SessionManager(context: Context) {
         _userFlow.value = null
     }
 
+    // Membaca JSON user dari SharedPreferences lalu mendeserialisasikannya menjadi objek User
     fun getUser(): User? {
         val json = prefs.getString(KEY_USER, null) ?: return null
         return try {
@@ -65,6 +76,7 @@ class SessionManager(context: Context) {
         }
     }
 
+    // Menyimpan objek User dalam format JSON ke SharedPreferences dan memperbarui userFlow
     fun saveUser(user: User) {
         prefs.edit().putString(KEY_USER, gson.toJson(user)).apply()
         _userFlow.value = user

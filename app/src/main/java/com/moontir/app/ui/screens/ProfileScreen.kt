@@ -32,6 +32,7 @@ import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.AmbientLightReading
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Layar Profil: edit nama, mode server, tema (termasuk Auto sensor cahaya), bahasa, & kartu tersimpan
 @Composable
 fun ProfileScreen(
     user: User,
@@ -368,6 +369,7 @@ fun ProfileScreen(
                         }
                     }
 
+                    // Jika mode Auto aktif, tampilkan pembacaan sensor cahaya real-time (nilai lux & tema terpilih)
                     if (themeMode == "auto") {
                         Spacer(modifier = Modifier.height(4.dp))
                         Surface(
@@ -416,7 +418,7 @@ fun ProfileScreen(
         )
     }
 
-    // Saved Debit / Credit Card Dialog
+    // Dialog untuk menginput/menghapus identitas kartu debit/kredit lokal yang otomatis mengisi Step 6 Booking
     if (showSavedCardDialog) {
         var cardNumberInput by remember(showSavedCardDialog, savedCard) {
             mutableStateOf(savedCard?.cardNumber.orEmpty())
@@ -617,6 +619,7 @@ fun ProfileScreen(
     }
 }
 
+// Baris item pengaturan seragam pada kartu settings di ProfileScreen (klik opsional)
 @Composable
 private fun SettingRow(
     icon: ImageVector,

@@ -24,12 +24,13 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Parses the estimated service completion timestamp from scheduleDate and scheduleTime.
- * Handles formats like:
- * - "09:30 – 11:15 (1h 45m)"
- * - "09:00 - 11:00"
- * - "Immediate 24/7 (Est. completion ~15:05)"
- * - "Segera Siaga 24/7 (Estimasi selesai ~15:05)"
+ * Mengurai tanggal (`scheduleDate`) dan rentang/estimasi jam (`scheduleTime`) menjadi objek Calendar waktu selesai.
+ * Langkah kerja:
+ * 1. Mencoba beberapa format tanggal standar (`yyyy-MM-dd`, `dd-MM-yyyy`, dll).
+ * 2. Mengekstrak pola jam `HH:mm` menggunakan Regex (`(\d{1,2}):(\d{2})`).
+ *    - Jika ditemukan >= 2 jam (misal "09:30 – 11:15"), jam kedua dipakai sebagai jam selesai.
+ *      Jika jam selesai < jam mulai (melewati tengah malam), tanggal otomatis ditambah 1 hari.
+ *    - Jika hanya 1 jam (misal "Immediate 24/7 (~15:05)"), jam tersebut langsung menjadi estimasi selesai.
  */
 fun parseCompletionCalendar(scheduleDate: String, scheduleTime: String): Calendar {
     val cal = Calendar.getInstance()
@@ -82,7 +83,10 @@ fun parseCompletionCalendar(scheduleDate: String, scheduleTime: String): Calenda
 }
 
 /**
- * Returns true if the current time has reached or passed the estimated service completion time.
+ * Mengecek apakah waktu saat ini (`now`) sudah mencapai atau melewati estimasi waktu selesai servis.
+ * Digunakan di OrdersScreen & InvoiceBottomSheet untuk menentukan label tombol:
+ * - False (belum lewat): tampilkan tombol outline "Selesaikan sekarang".
+ * - True (sudah lewat): tampilkan tombol penuh "Servis selesai".
  */
 fun hasExceededCompletionTime(
     scheduleDate: String,
@@ -93,6 +97,7 @@ fun hasExceededCompletionTime(
     return now.timeInMillis >= completionCal.timeInMillis
 }
 
+// Layar daftar pesanan & riwayat layanan; otomatis mengecek apakah estimasi waktu selesai sudah terlewati
 @Composable
 fun OrdersScreen(
     orders: List<Order>,

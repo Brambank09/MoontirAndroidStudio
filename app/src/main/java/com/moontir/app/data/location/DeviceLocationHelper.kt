@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
+// Representasi hasil pengambilan lokasi GPS perangkat agar UI bisa membedakan sukses, izin ditolak, GPS mati, atau gagal fix
 sealed class LocationFetchResult {
     data class Success(val latitude: Double, val longitude: Double) : LocationFetchResult()
     data object PermissionDenied : LocationFetchResult()
@@ -29,6 +30,7 @@ sealed class LocationFetchResult {
     data class Error(val reason: String) : LocationFetchResult()
 }
 
+// Mengecek apakah aplikasi sudah diberi izin lokasi akurat (FINE) maupun perkiraan (COARSE)
 fun hasLocationPermission(context: Context): Boolean {
     val fineGranted = ContextCompat.checkSelfPermission(
         context,
@@ -41,25 +43,27 @@ fun hasLocationPermission(context: Context): Boolean {
     return fineGranted || coarseGranted
 }
 
+// Mengecek apakah sakelar Layanan Lokasi / GPS sistem di HP pengguna sedang aktif
 fun isDeviceLocationEnabled(context: Context): Boolean {
     val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
     return try {
         LocationManagerCompat.isLocationEnabled(lm)
     } catch (_: Throwable) {
+        // Fallback pengecekan manual jika LocationManagerCompat melempar exception di perangkat tertentu
         lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
             lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
     }
 }
 
 /**
- * Queries the phone's real GPS / Fused Location sensor for the user's current position.
- * Tries:
- * 1. Google Play Services FusedLocationProviderClient fresh high-accuracy fix
- * 2. Android LocationManager GPS/Network sensor fresh fix (works even without Play Services)
- * 3. Freshest cached last-known location from Fused or LocationManager
+ * Mengambil koordinat GPS real-time milik pengguna melalui 3 lapisan prioritas:
+ * 1. Google Play Services FusedLocationProviderClient (akurasi tinggi, timeout 7 detik).
+ * 2. Sensor bawaan Android LocationManager (GPS_PROVIDER lalu NETWORK_PROVIDER, timeout 5.5 detik) — tetap jalan meski tanpa Play Services.
+ * 3. Lokasi terakhir tersimpan (last-known cache) dari Fused maupun LocationManager, dipilih berdasarkan timestamp terbaru.
  */
 @SuppressLint("MissingPermission")
 suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
+    // Langkah 0: Pastikan izin lokasi & status GPS aktif sebelum membaca sensor
     if (!hasLocationPermission(context)) {
         return LocationFetchResult.PermissionDenied
     }
@@ -67,7 +71,7 @@ suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
         return LocationFetchResult.LocationDisabled
     }
 
-    // 1. Try fresh high-accuracy fix via FusedLocationProviderClient
+    // Tahap 1: Minta fix GPS segar lewat FusedLocationProviderClient (menggabungkan GPS, Wi-Fi, & menara seluler)
     val fusedCurrent = withTimeoutOrNull(7000L) {
         requestFusedCurrentLocation(context)
     }
@@ -75,7 +79,7 @@ suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
         return LocationFetchResult.Success(fusedCurrent.latitude, fusedCurrent.longitude)
     }
 
-    // 2. Try direct Android LocationManager GPS sensor (then Network provider)
+    // Tahap 2: Jika Fused gagal/timeout (misal di emulator atau HP tanpa Play Services), baca langsung dari LocationManager
     val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
     if (locationManager != null) {
         val providers = buildList {
@@ -96,7 +100,7 @@ suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
         }
     }
 
-    // 3. Fallback to most recent cached last-known location
+    // Tahap 3: Jika pembacaan langsung masih belum mendapat sinyal, kumpulkan seluruh lokasi terakhir tersimpan dan pilih yang paling baru
     val candidates = mutableListOf<Location>()
     val fusedLast = withTimeoutOrNull(2500L) {
         requestFusedLastLocation(context)
@@ -115,6 +119,7 @@ suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
         }
     }
 
+    // maxByOrNull { it.time } memilih kandidat koordinat dengan waktu pengambilan (timestamp) paling mutakhir
     val best = candidates.maxByOrNull { it.time }
     if (best != null) {
         return LocationFetchResult.Success(best.latitude, best.longitude)
@@ -123,13 +128,16 @@ suspend fun fetchCurrentDeviceLocation(context: Context): LocationFetchResult {
     return LocationFetchResult.Error("No GPS fix available")
 }
 
+// Mengubah API callback Task Google Play Services menjadi suspend function dengan pembatalan otomatis (CancellationTokenSource)
 @SuppressLint("MissingPermission")
 private suspend fun requestFusedCurrentLocation(context: Context): Location? =
     suspendCancellableCoroutine { cont ->
         val tokenSource = CancellationTokenSource()
+        // Jika coroutine dibatalkan karena timeout, batalkan juga permintaan ke sensor GPS agar tidak boros baterai
         cont.invokeOnCancellation { tokenSource.cancel() }
         try {
             val client = LocationServices.getFusedLocationProviderClient(context)
+            // Gunakan PRIORITY_HIGH_ACCURACY jika izin FINE diberikan; jika hanya COARSE gunakan BALANCED
             val priority = if (
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             ) {
@@ -192,7 +200,9 @@ private suspend fun requestLocationManagerCurrentFix(
 }
 
 /**
- * Uses Android's built-in Geocoder as a fallback for reverse geocoding when Nominatim is unreachable.
+ * Menggunakan Android Geocoder bawaan sebagai cadangan reverse-geocoding (lat/lon -> teks alamat)
+ * apabila server OpenStreetMap Nominatim sedang tidak dapat dijangkau.
+ * Menangani perbedaan API Android 13+ (asinkron via GeocodeListener) dan Android versi lama (sinkron).
  */
 suspend fun androidGeocoderReverseLookup(context: Context, lat: Double, lon: Double): String? =
     withContext(Dispatchers.IO) {
@@ -200,6 +210,7 @@ suspend fun androidGeocoderReverseLookup(context: Context, lat: Double, lon: Dou
         try {
             val geocoder = Geocoder(context, Locale.getDefault())
             val addresses: List<AndroidAddress>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Android 13 (API 33) ke atas mewajibkan callback asinkron agar tidak memblokir thread
                 withTimeoutOrNull(4000L) {
                     suspendCancellableCoroutine { cont ->
                         geocoder.getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
@@ -214,6 +225,7 @@ suspend fun androidGeocoderReverseLookup(context: Context, lat: Double, lon: Dou
                     }
                 }
             } else {
+                // Android 12 ke bawah masih memakai pemanggilan sinkron pada thread IO
                 @Suppress("DEPRECATION")
                 geocoder.getFromLocation(lat, lon, 1)
             }
@@ -222,6 +234,7 @@ suspend fun androidGeocoderReverseLookup(context: Context, lat: Double, lon: Dou
             if (!line.isNullOrBlank()) {
                 line
             } else {
+                // Jika baris alamat lengkap kosong, rangkai nama jalan, kelurahan, kota, dan provinsi
                 listOfNotNull(first.thoroughfare, first.subLocality, first.locality, first.adminArea)
                     .filter { it.isNotBlank() }
                     .joinToString(", ")

@@ -42,6 +42,7 @@ import com.moontir.app.ui.theme.MoontirTheme
 import com.moontir.app.ui.theme.SubtleEmergencyRed
 import java.util.Calendar
 
+// Mengembalikan teks sambutan sesuai jam perangkat (pagi, siang, sore, malam) dalam bahasa ID/EN
 fun getTimeBasedGreeting(hourOfDay: Int, isIndonesian: Boolean): String {
     return if (isIndonesian) {
         when (hourOfDay) {
@@ -60,6 +61,7 @@ fun getTimeBasedGreeting(hourOfDay: Int, isIndonesian: Boolean): String {
     }
 }
 
+// Layar Beranda utama: sambutan waktu, hero banner, pesanan aktif, kategori cepat, banner darurat, & rekomendasi
 @Composable
 fun HomeScreen(
     user: User,

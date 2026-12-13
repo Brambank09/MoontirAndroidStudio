@@ -12,15 +12,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
- * Thresholds (in lux) with hysteresis so theme transitions stay calm
- * and avoid rapid flickering near the boundary.
- * - Dim room / evening (< 20 lux) -> Dark theme
- * - Lit room / daylight (> 35 lux) -> Light theme
+ * Ambang batas sensor cahaya (satuan Lux) dengan mekanisme histeresis untuk mencegah layar berkedip-kedip
+ * (flicker) saat intensitas cahaya ruangan berada tepat di ambang batas:
+ * - Ruangan redup (< 20 lux) -> beralih ke Tema Gelap (Dark Mode).
+ * - Ruangan terang (> 35 lux) -> beralih ke Tema Terang (Light Mode).
+ * - Zona penyangga (20–35 lux) -> mempertahankan tema yang sedang aktif.
  */
 const val AMBIENT_DARK_THRESHOLD_LUX = 20f
 const val AMBIENT_LIGHT_THRESHOLD_LUX = 35f
 const val AMBIENT_INITIAL_THRESHOLD_LUX = 25f
 
+// Data hasil pembacaan sensor cahaya: ketersediaan sensor, nilai lux terakhir, dan status gelap/terang
 data class AmbientLightReading(
     val hasSensor: Boolean,
     val lux: Float?,
@@ -28,8 +30,7 @@ data class AmbientLightReading(
 )
 
 /**
- * Resolves whether dark theme should be active based on the latest ambient lux reading
- * and the previous dark-mode state (for hysteresis).
+ * Menentukan apakah tema gelap harus aktif berdasarkan pembacaan lux terbaru dan status tema sebelumnya.
  */
 fun resolveAmbientDarkTheme(lux: Float, currentlyDark: Boolean?): Boolean {
     return when {
@@ -41,9 +42,9 @@ fun resolveAmbientDarkTheme(lux: Float, currentlyDark: Boolean?): Boolean {
 }
 
 /**
- * Lifecycle-aware ambient light sensor observer.
- * Registers Sensor.TYPE_LIGHT only while [enabled] is true and the Activity is resumed,
- * unregistering automatically on pause/dispose to avoid background battery drain.
+ * Observer sensor cahaya (Sensor.TYPE_LIGHT) yang sadar akan siklus hidup Activity (Lifecycle-aware).
+ * Listener sensor hanya didaftarkan ketika mode "auto" aktif dan layar sedang RESUMED,
+ * serta otomatis dilepas saat ON_PAUSE / dispose agar tidak menguras baterai di latar belakang.
  */
 @Composable
 fun rememberAmbientLightState(enabled: Boolean): AmbientLightReading {
@@ -65,6 +66,7 @@ fun rememberAmbientLightState(enabled: Boolean): AmbientLightReading {
             return@DisposableEffect onDispose {}
         }
 
+        // Listener membaca perubahan nilai lux dari sensor cahaya perangkat
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent?) {
                 val rawLux = event?.values?.firstOrNull() ?: return
@@ -77,6 +79,7 @@ fun rememberAmbientLightState(enabled: Boolean): AmbientLightReading {
         }
 
         var isRegistered = false
+        // Mendaftarkan listener hanya saat belum terdaftar agar tidak boros baterai
         fun registerSensor() {
             if (!isRegistered) {
                 isRegistered = sensorManager.registerListener(
@@ -87,6 +90,7 @@ fun rememberAmbientLightState(enabled: Boolean): AmbientLightReading {
             }
         }
 
+        // Melepas listener saat aplikasi dijeda atau Composable keluar dari komposisi
         fun unregisterSensor() {
             if (isRegistered) {
                 sensorManager.unregisterListener(listener)

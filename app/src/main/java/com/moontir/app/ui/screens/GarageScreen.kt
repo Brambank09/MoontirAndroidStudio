@@ -21,6 +21,7 @@ import com.moontir.app.ui.components.MoontirVehicleCard
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Layar Garasi untuk melihat daftar mobil milik user, menambah, mengedit, atau menghapus kendaraan
 @Composable
 fun GarageScreen(
     vehicles: List<Vehicle>,

@@ -25,6 +25,7 @@ import com.moontir.app.ui.components.formatRupiah
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Bottom sheet detail pesanan: menampilkan garis waktu status, rating/tombol aksi, & rincian invoice
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InvoiceBottomSheet(
@@ -137,7 +138,8 @@ fun InvoiceBottomSheet(
                 }
             } else {
                 // Action buttons: Complete / Rate
-                if (!isCompleted) {
+                    // Tombol aksi kontekstual: sebelum selesai menampilkan "Selesaikan sekarang/Servis selesai", sesudahnya "Beri Nilai"
+                    if (!isCompleted) {
                     val hasExceeded = hasExceededCompletionTime(order.scheduleDate, order.scheduleTime)
                     val completeLabel = if (hasExceeded) strings.serviceCompleted else strings.completeNow
                     Button(
@@ -203,12 +205,13 @@ fun InvoiceBottomSheet(
 
                     HorizontalDivider(color = colors.borderStrong)
 
-                    order.items.forEach { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            val isSurchargeItem = item.label.contains("handling surcharge", ignoreCase = true) ||
+                        order.items.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                // Menyeragamkan istilah biaya penanganan kendaraan lama maupun baru menjadi "Tax and handling fees"
+                                val isSurchargeItem = item.label.contains("handling surcharge", ignoreCase = true) ||
                                     item.label.equals("Tax and handling fees", ignoreCase = true) ||
                                     item.labelId?.contains("Biaya penanganan", ignoreCase = true) == true ||
                                     item.labelId?.contains("Pajak dan biaya", ignoreCase = true) == true

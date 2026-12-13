@@ -26,6 +26,7 @@ import com.moontir.app.ui.components.MoontirTextField
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Layar autentikasi (Masuk / Daftar akun baru) lengkap dengan pemilih bahasa
 @Composable
 fun AuthScreen(
     onLogin: (String, String) -> Unit,
@@ -40,6 +41,7 @@ fun AuthScreen(
     val colors = MoontirTheme.colors
     val strings = AppI18n.current
 
+    // Mode aktif form: "login" (Masuk) atau "register" (Buat akun baru)
     var mode by remember { mutableStateOf("login") } // "login" or "register"
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -195,6 +197,7 @@ fun AuthScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
+                    // Tombol kirim form: memanggil callback onLogin atau onRegister ke MainViewModel
                     MoontirButton(
                         text = if (mode == "login") strings.signIn else strings.create,
                         onClick = {

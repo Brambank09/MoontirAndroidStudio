@@ -24,15 +24,25 @@ import com.moontir.app.ui.theme.MoontirTheme
 import com.moontir.app.ui.theme.rememberAmbientLightState
 import com.moontir.app.ui.viewmodel.MainViewModel
 
+/**
+ * Activity tunggal (Single-Activity Architecture) aplikasi Moontir berbasis Jetpack Compose.
+ * Mengatur:
+ * 1. Pengamatan seluruh StateFlow dari MainViewModel (auth, data layanan, garasi, order, tema, bahasa).
+ * 2. Aktivasi sensor cahaya sekitar (ambient light) ketika mode tema = "auto".
+ * 3. Routing antar halaman Auth, Home, Services, Garage, Orders, Profile, serta modal Booking/Invoice/Rating.
+ */
 class MainActivity : ComponentActivity() {
 
+    // ViewModel utama yang bertahan terhadap perubahan konfigurasi (misal rotasi layar)
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Mengaktifkan tampilan edge-to-edge hingga ke area status bar dan navigation bar
         enableEdgeToEdge()
 
         setContent {
+            // Mengamati state sesi & preferensi pengguna secara reaktif
             val user by viewModel.user.collectAsState()
             val token by viewModel.token.collectAsState()
             val language by viewModel.language.collectAsState()
@@ -41,16 +51,19 @@ class MainActivity : ComponentActivity() {
             val isMockMode by viewModel.isMockMode.collectAsState()
             val savedCard by viewModel.savedCard.collectAsState()
 
+            // Mengamati state data utama aplikasi
             val services by viewModel.services.collectAsState()
             val vehicles by viewModel.vehicles.collectAsState()
             val orders by viewModel.orders.collectAsState()
             val currentScreen by viewModel.currentScreen.collectAsState()
 
+            // Mengamati state indikator UI (loading awal, proses async, error, & toast)
             val isLoading by viewModel.isLoading.collectAsState()
             val isBusy by viewModel.isBusy.collectAsState()
             val errorMessage by viewModel.errorMessage.collectAsState()
             val toastMessage by viewModel.toastMessage.collectAsState()
 
+            // Mengamati state buka/tutup modal & bottom sheet
             val isBookingOpen by viewModel.isBookingOpen.collectAsState()
             val preselectedService by viewModel.preselectedService.collectAsState()
             val isAddVehicleOpen by viewModel.isAddVehicleOpen.collectAsState()
@@ -59,9 +72,11 @@ class MainActivity : ComponentActivity() {
             val orderForInvoice by viewModel.orderForInvoice.collectAsState()
             val orderForRating by viewModel.orderForRating.collectAsState()
 
+            // Memilih kamus terjemahan ("en" atau "id") dan mengingatnya hingga bahasa berubah
             val strings = remember(language) { getAppStrings(language) }
             val snackbarHostState = remember { SnackbarHostState() }
 
+            // Menampilkan notifikasi Snackbar setiap kali toastMessage di ViewModel diisi
             LaunchedEffect(toastMessage) {
                 toastMessage?.let {
                     snackbarHostState.showSnackbar(it)
@@ -69,15 +84,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Membaca sensor cahaya ponsel secara real-time hanya saat themeMode == "auto"
             val ambientLight = rememberAmbientLightState(enabled = themeMode == "auto")
 
+            // Menyuntikkan strings bahasa aktif & tema aktif ke seluruh pohon Composable
             CompositionLocalProvider(LocalStrings provides strings) {
                 MoontirAppTheme(
                     themeMode = themeMode,
                     ambientIsDark = ambientLight.isDark
                 ) {
                     val colors = MoontirTheme.colors
+                    // Floating bottom bar hanya muncul jika user sudah login dan loading awal selesai
                     val showFloatingNav = token != null && user != null && !isLoading
+                    // Menghitung jumlah pesanan yang belum selesai untuk indikator badge merah di tab Orders
                     val activeOrderCount = orders.count { it.status != "completed" }
 
                     Box(
@@ -90,8 +109,10 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .statusBarsPadding()
                         ) {
+                            // Gerbang navigasi utama: Loading -> Auth -> Dashboard Aplikasi
                             when {
                                 isLoading -> {
+                                    // Splash screen loading awal saat memeriksa sesi & memuat daftar layanan
                                     Column(
                                         modifier = Modifier.fillMaxSize(),
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -111,6 +132,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 token == null || user == null -> {
+                                    // Jika belum ada token / data user, tampilkan halaman Login & Register
                                     AuthScreen(
                                         onLogin = { email, pass -> viewModel.login(email, pass) },
                                         onRegister = { name, email, pass -> viewModel.register(name, email, pass) },
@@ -123,11 +145,13 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 else -> {
+                                    // Jika sudah login, tampilkan header + konten tab aktif
                                     val currentUser = user!!
 
                                     Column(modifier = Modifier.fillMaxSize()) {
                                         MoontirTopBar()
 
+                                        // Kontainer halaman tab yang berganti sesuai state currentScreen
                                         Box(modifier = Modifier.weight(1f)) {
                                             when (currentScreen) {
                                                 "home" -> {
@@ -217,7 +241,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        // Floating Pill Bottom Navigation Dock
+                        // Floating Pill Bottom Navigation Dock mengambang di bagian bawah layar
                         if (showFloatingNav) {
                             MoontirBottomBar(
                                 currentScreen = currentScreen,
@@ -228,7 +252,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // Snackbar positioned cleanly above floating navbar
+                        // Snackbar diposisikan di atas floating navbar agar tidak tertutup
                         SnackbarHost(
                             hostState = snackbarHostState,
                             modifier = Modifier
@@ -237,7 +261,7 @@ class MainActivity : ComponentActivity() {
                                 .padding(bottom = if (showFloatingNav) 86.dp else 16.dp)
                         )
 
-                        // Modals & Bottom Sheets
+                        // Layer Modal & Bottom Sheet Global (Booking, Kendaraan, Invoice, Rating, Hapus)
                         BookingDialog(
                             isOpen = isBookingOpen,
                             initialService = preselectedService,

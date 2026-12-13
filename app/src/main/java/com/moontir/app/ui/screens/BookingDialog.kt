@@ -46,6 +46,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+// Dialog penuh alur pemesanan layanan 5–6 langkah:
+// 1. Pilih Layanan, 2. Pilih Kendaraan, 3. Alamat & Peta Pin, 4. Jadwal, 5. Review & Metode Bayar, 6. Simulasi Bayar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingDialog(
@@ -122,6 +124,12 @@ fun BookingDialog(
         showMapPickerDialog = true
     }
 
+    /**
+     * Mengambil koordinat GPS aktual perangkat melalui DeviceLocationHelper (FusedLocation / LocationManager)
+     * lalu melakukan reverse-geocode untuk mengubah koordinat (lat, lon) menjadi alamat jalan.
+     * - Jika Window Peta penuh (showMapPickerDialog) terbuka, hasil ditulis ke state draft peta terlebih dahulu.
+     * - Jika di Step 3 utama, hasil langsung mengisi kolom alamat & koordinat utama.
+     */
     fun triggerGpsLocationLookup() {
         if (isLocatingGps) return
         coroutineScope.launch {
@@ -164,6 +172,7 @@ fun BookingDialog(
         }
     }
 
+    // Launcher izin runtime Android untuk meminta ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION saat user klik tombol GPS
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -184,6 +193,12 @@ fun BookingDialog(
     }
     var step1SearchQuery by remember(isOpen) { mutableStateOf("") }
 
+    /**
+     * Aturan isolasi pemilihan layanan di Step 1:
+     * 1. Kategori "emergency" (24/7): hanya boleh digabung sesama layanan darurat; otomatis membuang layanan reguler/spesial.
+     * 2. Kategori "special" (Paket Andalan): bersifat eksklusif (hanya bisa pilih 1 paket, menimpa pilihan sebelumnya).
+     * 3. Layanan reguler ("car_service", "detail"): dapat dipilih banyak sekaligus (multi-select) selama bukan darurat/spesial.
+     */
     fun toggleService(service: Service) {
         when (service.group) {
             "emergency" -> {
@@ -217,6 +232,10 @@ fun BookingDialog(
         }
     }
 
+    /**
+     * Memetakan estimasi durasi pengerjaan setiap layanan ke satuan menit (Integer) untuk kalkulasi jam selesai.
+     * Jika ditemukan ID baru yang belum terdaftar di tabel `when`, fungsi membaca angka menit/jam dari teks `duration`.
+     */
     fun parseServiceDurationMinutes(service: Service): Int {
         return when (service.id) {
             "emg_tow" -> 45
@@ -247,11 +266,13 @@ fun BookingDialog(
         }
     }
 
+    // Menjumlahkan durasi (menit) seluruh layanan yang dipilih user; default 60 menit jika belum ada yang dipilih
     val totalDurationMinutes = remember(selectedServices) {
         val total = selectedServices.sumOf { parseServiceDurationMinutes(it) }
         if (total > 0) total else 60
     }
 
+    // Mengubah total menit menjadi teks yang mudah dibaca (contoh: 135 menit -> "2 jam 15 mnt" / "2h 15m")
     fun formatDurationText(totalMins: Int): String {
         val hrs = totalMins / 60
         val mins = totalMins % 60
@@ -288,7 +309,12 @@ fun BookingDialog(
     )
     var selectedStartTime by remember { mutableStateOf(standardStartTimes.first()) }
 
-    // Calculated completion time based on selected start time and total duration
+    /**
+     * Rumus kalkulasi jam estimasi selesai untuk pemesanan reguler (Step 4):
+     * 1. Pecah jam mulai terpilih (misal "09:30") menjadi total menit sejak tengah malam -> (9 * 60) + 30 = 570 menit.
+     * 2. Tambahkan totalDurationMinutes (misal 135 menit) -> 570 + 135 = 705 menit.
+     * 3. Konversi kembali ke jam (705 / 60 % 24 = 11) dan menit (705 % 60 = 45) -> "11:45".
+     */
     val completionTimeStr = remember(selectedStartTime, totalDurationMinutes) {
         val parts = selectedStartTime.split(":")
         val startH = parts.getOrNull(0)?.toIntOrNull() ?: 9
@@ -300,7 +326,11 @@ fun BookingDialog(
         String.format(Locale.US, "%02d:%02d", endH, endM)
     }
 
-    // Emergency 24/7 immediate dispatch timestamp & estimated completion
+    /**
+     * Kalkulasi jadwal darurat 24/7 (Step 4):
+     * Layanan darurat tidak memakai slot 09:00-16:00, melainkan langsung berangkat saat ini (Calendar.getInstance())
+     * dan estimasi selesai dihitung dengan menambahkan totalDurationMinutes ke jam saat ini.
+     */
     val emergencyInfo = remember(step, totalDurationMinutes, isIndonesian) {
         val c = java.util.Calendar.getInstance()
         val isoFormat = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -333,7 +363,7 @@ fun BookingDialog(
 
     var quote by remember { mutableStateOf<Quote?>(null) }
 
-    // Fetch quote whenever selected services or vehicle changes
+    // Menghitung ulang rincian biaya (quote) secara otomatis setiap kali daftar layanan atau tipe mobil berubah
     LaunchedEffect(selectedServices, selectedVehicle) {
         val sList = selectedServices.toList()
         val v = selectedVehicle
@@ -1767,7 +1797,11 @@ fun BookingDialog(
         }
     }
 
-    // Separate Window/Layer for Interactive Live Pin-Point Map Picker
+    /**
+     * Window penuh terpisah (Dialog) khusus untuk menggeser/mengetuk pin peta OpenStreetMap.
+     * Dipisah dari LazyColumn Step 3 agar gesture geser peta tidak bentrok dengan scroll halaman booking,
+     * serta memakai state draft sementara sebelum user menekan tombol konfirmasi titik.
+     */
     if (showMapPickerDialog) {
         Dialog(
             onDismissRequest = { showMapPickerDialog = false },
@@ -1980,6 +2014,7 @@ fun BookingDialog(
     }
 }
 
+// Kartu pilihan metode pembayaran (Bayar Setelah Servis, Kartu Debit/Kredit, atau QRIS) pada Step 5
 @Composable
 private fun PaymentMethodOptionCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -2035,6 +2070,7 @@ private fun PaymentMethodOptionCard(
     }
 }
 
+// Baris ringkasan informasi (layanan, kendaraan, alamat, jadwal) pada Step 5 Review Booking
 @Composable
 private fun ReviewRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,

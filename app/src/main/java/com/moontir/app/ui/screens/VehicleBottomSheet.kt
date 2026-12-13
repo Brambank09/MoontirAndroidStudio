@@ -25,6 +25,7 @@ import com.moontir.app.ui.theme.MoontirTheme
 
 private val VEHICLE_TYPES = listOf("Sedan", "Hatchback", "MPV", "SUV", "Pickup", "Truck")
 
+// Bottom sheet untuk menambah kendaraan baru atau mengedit data kendaraan di Garasi
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VehicleBottomSheet(

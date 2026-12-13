@@ -22,6 +22,7 @@ import com.moontir.app.ui.components.MoontirServiceCard
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Layar katalog layanan: pencarian teks, tombol sort kategori dropdown, daftar grup layanan, & popup detail
 @Composable
 fun ServicesScreen(
     services: List<Service>,

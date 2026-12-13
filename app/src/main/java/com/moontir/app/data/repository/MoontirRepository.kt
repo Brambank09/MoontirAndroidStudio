@@ -21,15 +21,24 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+/**
+ * Lapisan Repository (Single Source of Truth) yang mengatur seluruh akses data Moontir.
+ * Mendukung dua mode kerja:
+ * 1. Standalone / Mock Mode (default): semua proses auth, kendaraan, quote harga, & pesanan berjalan lokal di HP.
+ * 2. Remote API Mode: berkomunikasi ke server FastAPI via Retrofit, dengan fallback otomatis ke lokal jika server offline.
+ */
 class MoontirRepository(private val sessionManager: SessionManager) {
 
+    // Mendapatkan instance API service sesuai baseUrl yang tersimpan saat ini
     private fun getApi() = ApiClient.getService(sessionManager.getBaseUrl())
 
+    // Menyusun header otorisasi JWT Bearer untuk endpoint yang dilindungi
     private fun authHeader(): String {
         val token = sessionManager.getToken() ?: ""
         return "Bearer $token"
     }
 
+    // Mengonversi Response Retrofit menjadi Kotlin Result<T>; mengekstrak pesan error JSON field "detail" dari FastAPI
     private fun <T> handleResponse(response: Response<T>): Result<T> {
         return if (response.isSuccessful && response.body() != null) {
             Result.success(response.body()!!)
@@ -45,10 +54,16 @@ class MoontirRepository(private val sessionManager: SessionManager) {
         }
     }
 
+    // Menghasilkan timestamp ISO-8601 UTC saat ini untuk pencatatan createdAt & timeline status
     private fun nowIso(): String {
         return DateTimeFormatter.ISO_INSTANT.format(Instant.now())
     }
 
+    /**
+     * Mekanisme Registrasi Akun Baru:
+     * - Di mode Standalone: membuat UUID user + token lokal, menyimpannya ke SessionManager lalu mengembalikan AuthResponse.
+     * - Di mode Remote: mengirim POST /api/auth/register; jika server offline/error jaringan, otomatis fallback ke sesi lokal.
+     */
     suspend fun register(name: String, email: String, pass: String): Result<AuthResponse> =
         withContext(Dispatchers.IO) {
             if (sessionManager.isMockMode()) {
@@ -76,6 +91,12 @@ class MoontirRepository(private val sessionManager: SessionManager) {
             }
         }
 
+    /**
+     * Mekanisme Login:
+     * - Di mode Standalone: mencocokkan email dengan user terakhir tersimpan (jika sama, pakai nama sebelumnya;
+     *   jika email baru, membentuk nama tampilan otomatis lewat deriveNameFromEmail) dan menerbitkan token lokal.
+     * - Di mode Remote: mengirim POST /api/auth/login lalu menyimpan token JWT dan profil ke SharedPreferences.
+     */
     suspend fun login(email: String, pass: String): Result<AuthResponse> =
         withContext(Dispatchers.IO) {
             if (sessionManager.isMockMode()) {
@@ -110,6 +131,7 @@ class MoontirRepository(private val sessionManager: SessionManager) {
             }
         }
 
+    // Mengubah bagian depan email (misal "bima.surya@...") menjadi nama berkapital ("Bima Surya") saat login offline
     private fun deriveNameFromEmail(email: String): String {
         val prefix = email.substringBefore("@")
         return prefix.split(".", "_", "-", "+")
@@ -182,11 +204,19 @@ class MoontirRepository(private val sessionManager: SessionManager) {
             }
         }
 
+    /**
+     * Menghitung estimasi biaya total layanan secara lokal berdasarkan ukuran/tipe kendaraan:
+     * 1. Menjumlahkan harga dasar seluruh layanan terpilih (base).
+     * 2. Mengalikan base dengan koefisien tipe bodi mobil (Sedan 1.0x s/d Truck 1.4x).
+     * 3. Membulatkan hasil ke kelipatan Rp 500 terdekat.
+     * 4. Selisih antara total akhir dan base dicatat sebagai "Tax and handling fees" di rincian invoice.
+     */
     fun calculateQuoteForServicesLocally(serviceIds: List<String>, vehicleType: String): Quote {
         val allServices = getOfficialServices()
         val chosen = allServices.filter { it.id in serviceIds }.ifEmpty {
             listOf(allServices.first())
         }
+        // Faktor pengali biaya penanganan sesuai dimensi/kapasitas mobil
         val multipliers = mapOf(
             "Sedan" to 1.0,
             "Hatchback" to 1.0,
@@ -197,6 +227,7 @@ class MoontirRepository(private val sessionManager: SessionManager) {
         )
         val mult = multipliers[vehicleType] ?: 1.0
         val base = chosen.sumOf { it.price }
+        // Pembulatan ke kelipatan 500 rupiah terdekat agar nominal harga rapi
         val total = (Math.round((base * mult) / 500.0) * 500)
         val surcharge = total - base
 
@@ -204,6 +235,7 @@ class MoontirRepository(private val sessionManager: SessionManager) {
         chosen.forEach { s ->
             items.add(InvoiceItem(label = s.name, labelId = s.nameId, amount = s.price))
         }
+        // Tambahkan baris pajak & biaya penanganan hanya jika pengali kendaraan > 1.0 (surcharge > 0)
         if (surcharge > 0) {
             items.add(
                 InvoiceItem(
@@ -348,6 +380,12 @@ class MoontirRepository(private val sessionManager: SessionManager) {
         })
     }
 
+    /**
+     * Reverse geocoding (koordinat lat/lon -> teks alamat terbaca):
+     * 1. Mencoba API OpenStreetMap Nominatim (timeout 6 detik, menyertakan header User-Agent sesuai kebijakan OSM).
+     * 2. Jika gagal/offline, fallback ke Geocoder bawaan Android melalui androidGeocoderReverseLookup().
+     * 3. Jika keduanya tidak tersedia, menampilkan koordinat GPS mentah agar proses booking tidak terblokir.
+     */
     suspend fun reverseGeocode(lat: Double, lon: Double): Result<GeocodeResult> =
         withContext(Dispatchers.IO) {
             try {
@@ -398,6 +436,13 @@ class MoontirRepository(private val sessionManager: SessionManager) {
         }
     }
 
+    /**
+     * Membuat dan menyimpan pesanan booking baru:
+     * - Memecah serviceId dipisah koma (mendukung multi-layanan).
+     * - Menghitung ulang quote invoice berdasarkan tipe kendaraan terpilih.
+     * - Menyusun timeline riwayat status (menambahkan entri "paid" jika bayar via Kartu/QRIS, lalu "dispatch").
+     * - Menyimpan pesanan ke SharedPreferences dan mengirim ke server jika Remote Mode aktif.
+     */
     suspend fun createOrder(order: OrderCreate): Result<Order> = withContext(Dispatchers.IO) {
         val serviceIds = order.serviceId.split(",").map { it.trim() }.filter { it.isNotBlank() }
         val allServices = getOfficialServices()
@@ -559,6 +604,7 @@ class MoontirRepository(private val sessionManager: SessionManager) {
             }
         }
 
+    // Katalog resmi seluruh layanan Moontir (Darurat, Servis Mobil, Detailing, & Paket Spesial) beserta harga dasar & fitur
     private fun getOfficialServices(): List<Service> {
         return listOf(
             // EMERGENCY SERVICE (24/7 Roadside Assistance)

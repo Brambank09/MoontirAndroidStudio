@@ -29,11 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Jembatan JavaScript -> Android untuk menerima koordinat saat user menggeser atau mengetuk pin peta
 private class MapBridge(private val onPick: (Double, Double) -> Unit) {
     private val handler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
     fun onPick(lat: Double, lng: Double) {
+        // Pastikan callback dieksekusi di main thread agar aman memperbarui state Compose
         handler.post {
             try {
                 onPick.invoke(lat, lng)
@@ -42,6 +44,7 @@ private class MapBridge(private val onPick: (Double, Double) -> Unit) {
     }
 }
 
+// Komponen peta OpenStreetMap berbasis Leaflet di dalam WebView (bisa mode interaktif penuh atau preview klik)
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 fun LeafletMapView(
@@ -71,6 +74,7 @@ fun LeafletMapView(
         ".leaflet-tile { filter: brightness(0.8) contrast(1.1) invert(0.92) hue-rotate(180deg); }"
     }
 
+    // Membaca aset lokal Leaflet JS & CSS agar peta tetap cepat dimuat
     val leafletJs = remember {
         try {
             context.assets.open("leaflet/leaflet.js").bufferedReader().use { it.readText() }
@@ -216,6 +220,7 @@ fun LeafletMapView(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
                     )
+                    // Saat interaktif, cegah parent scroll mencuri gesture geser peta; saat preview, biarkan parent scroll bekerja
                     if (interactive) {
                         setOnTouchListener { view, _ ->
                             view.parent?.requestDisallowInterceptTouchEvent(true)
@@ -235,6 +240,7 @@ fun LeafletMapView(
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
+                            // Sinkronkan posisi pin awal setelah halaman peta selesai dimuat
                             try {
                                 view?.evaluateJavascript(
                                     "if (window.updatePin) { window.updatePin($latestLat, $latestLon); }",
@@ -249,6 +255,7 @@ fun LeafletMapView(
                 }
             },
             update = { webView ->
+                // Perbarui posisi pin di peta setiap kali koordinat lat/lon dari Compose berubah
                 try {
                     if (webView.isAttachedToWindow) {
                         webView.evaluateJavascript("if (window.updatePin) { window.updatePin($lat, $lon); }", null)
@@ -256,6 +263,7 @@ fun LeafletMapView(
                 } catch (_: Throwable) {}
             },
             onRelease = { webView ->
+                // Bersihkan bridge dan hancurkan WebView saat Composable dilepas untuk mencegah memory leak
                 try {
                     webView.stopLoading()
                     webView.removeJavascriptInterface("AndroidBridge")
@@ -272,6 +280,7 @@ fun LeafletMapView(
             },
             modifier = Modifier.matchParentSize()
         )
+        // Lapisan transparan di atas preview non-interaktif agar ketukan langsung membuka window penuh peta
         if (!interactive && onPreviewClick != null) {
             Box(
                 modifier = Modifier

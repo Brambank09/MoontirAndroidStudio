@@ -16,6 +16,7 @@ import com.moontir.app.data.model.Vehicle
 import com.moontir.app.ui.i18n.AppI18n
 import com.moontir.app.ui.theme.MoontirTheme
 
+// Dialog konfirmasi sebelum menghapus kendaraan dari garasi pengguna
 @Composable
 fun ConfirmDeleteDialog(
     vehicle: Vehicle?,

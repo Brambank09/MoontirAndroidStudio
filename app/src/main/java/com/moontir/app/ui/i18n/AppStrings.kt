@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 
+/**
+ * Struktur data seluruh teks antarmuka aplikasi Moontir untuk mendukung fitur dwibahasa (Inggris & Indonesia).
+ * Setiap teks UI disimpan di sini agar pergantian bahasa di Pengaturan langsung mengubah seluruh layar seketika.
+ */
 data class Strings(
     val welcome: String,
     val tagline: String,
@@ -562,10 +566,13 @@ val IdStrings = Strings(
     cardAutoFilledNote = "Terisi otomatis dari kartu yang tersimpan di profil."
 )
 
+// Mengembalikan objek Strings sesuai kode bahasa yang dipilih ("id" atau "en")
 fun getAppStrings(lang: String): Strings = if (lang == "id") IdStrings else EnStrings
 
+// CompositionLocal penyedia teks bahasa aktif ke seluruh Composable tanpa harus mengoper parameter berulang kali
 val LocalStrings = staticCompositionLocalOf { EnStrings }
 
+// Shortcut untuk membaca teks terjemahan aktif di dalam Composable melalui AppI18n.current
 object AppI18n {
     val current: Strings
         @Composable

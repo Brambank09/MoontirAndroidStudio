@@ -56,12 +56,14 @@ import com.moontir.app.ui.theme.SubtleEmergencyRed
 import java.text.NumberFormat
 import java.util.Locale
 
+// Memformat nominal angka Long menjadi format Rupiah (contoh: Rp 150.000)
 fun formatRupiah(amount: Long): String {
     val formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"))
     formatter.maximumFractionDigits = 0
     return formatter.format(amount).replace("Rp", "Rp ")
 }
 
+// Menampilkan logo Moontir yang otomatis menyesuaikan warna gelap/terang sesuai tema latar
 @Composable
 fun MoontirLogoView(
     modifier: Modifier = Modifier,
@@ -77,6 +79,7 @@ fun MoontirLogoView(
     )
 }
 
+// Header atas aplikasi yang menampilkan logo Moontir terpusat
 @Composable
 fun MoontirTopBar(
     modifier: Modifier = Modifier
@@ -99,6 +102,7 @@ private data class FloatingNavItem(
     val unselectedIcon: ImageVector
 )
 
+// Navigation bar mengambang (floating pill dock) dengan indikator tab aktif, badge pesanan, dan avatar inisial user
 @Composable
 fun MoontirBottomBar(
     currentScreen: String,
@@ -238,6 +242,7 @@ fun MoontirBottomBar(
     }
 }
 
+// Tombol aksi utama penuh (filled pill button) dengan indikator loading opsional
 @Composable
 fun MoontirButton(
     text: String,
@@ -293,6 +298,7 @@ fun MoontirButton(
     }
 }
 
+// Tombol sekunder berbingkai (outlined pill button) untuk aksi pendukung
 @Composable
 fun MoontirOutlineButton(
     text: String,
@@ -331,6 +337,7 @@ fun MoontirOutlineButton(
     }
 }
 
+// Input teks standar Moontir dengan label uppercase di atasnya dan opsi password/multiline
 @Composable
 fun MoontirTextField(
     value: String,
@@ -378,6 +385,7 @@ fun MoontirTextField(
     }
 }
 
+// Tombol ikon sort di samping pencarian yang membuka dropdown pilihan kategori layanan
 @Composable
 fun MoontirCategorySortButton(
     selectedCategory: String,
@@ -451,6 +459,7 @@ fun MoontirCategorySortButton(
     }
 }
 
+// Tombol kategori berbentuk lingkaran untuk navigasi cepat di HomeScreen
 @Composable
 fun MoontirCategoryCircle(
     icon: ImageVector,
@@ -494,6 +503,7 @@ fun MoontirCategoryCircle(
     }
 }
 
+// Kartu layanan yang menampilkan ikon grup (darurat pakai merah lembut), deskripsi, harga, dan tombol pilih/pesan
 @Composable
 fun MoontirServiceCard(
     service: Service,
@@ -615,6 +625,7 @@ fun MoontirServiceCard(
     }
 }
 
+// Kartu kendaraan di Garasi dengan informasi tipe, plat nomor, serta tombol edit & hapus
 @Composable
 fun MoontirVehicleCard(
     vehicle: Vehicle,
@@ -682,6 +693,7 @@ fun MoontirVehicleCard(
     }
 }
 
+// Kartu ringkasan pesanan di OrdersScreen/HomeScreen dengan status pill, tombol selesaikan, dan rating
 @Composable
 fun MoontirOrderCard(
     order: Order,
@@ -819,6 +831,7 @@ fun MoontirOrderCard(
     }
 }
 
+// Komponen rating 1–5 bintang (bisa mode baca saja atau interaktif saat memberi ulasan)
 @Composable
 fun MoontirStarRating(
     stars: Int,

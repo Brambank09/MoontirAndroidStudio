@@ -32,11 +32,13 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.UUID
 
+// Memformat input nomor kartu menjadi kelompok 4 digit dipisahkan spasi (maksimal 16 digit)
 fun formatCardNumber(raw: String): String {
     val digits = raw.filter { it.isDigit() }.take(16)
     return digits.chunked(4).joinToString(" ")
 }
 
+// Memformat input masa berlaku kartu menjadi format BB/TT (MM/YY)
 fun formatCardExpiry(raw: String): String {
     val digits = raw.filter { it.isDigit() }.take(4)
     return if (digits.length > 2) {
@@ -46,6 +48,7 @@ fun formatCardExpiry(raw: String): String {
     }
 }
 
+// Memvalidasi kelengkapan input kartu debit/kredit (16 digit, nama, bulan 01-12, CVV 3-4 digit)
 fun validateCardPaymentInput(
     cardNumber: String,
     cardHolder: String,
@@ -75,6 +78,7 @@ fun validateCardPaymentInput(
     return null
 }
 
+// Membuat kode referensi transaksi unik untuk simulasi pembayaran lokal
 fun generateSimulatedPaymentRef(method: String): String {
     val prefix = when (method) {
         "card" -> "CARD"
@@ -86,8 +90,11 @@ fun generateSimulatedPaymentRef(method: String): String {
 }
 
 /**
- * Generates a deterministic 25x25 QR-style matrix with standard finder patterns,
- * separators, timing patterns, and an alignment pattern for the local QRIS prototype.
+ * Menghasilkan matriks QRIS deterministik 25x25 piksel secara lokal tanpa library eksternal:
+ * 1. Menempatkan 3 kotak Finder Pattern 7x7 pada sudut kiri-atas, kanan-atas, dan kiri-bawah.
+ * 2. Menempatkan Alignment Pattern 5x5 di area kanan-bawah.
+ * 3. Mengisi garis Timing Pattern selang-seling hitam-putih pada baris & kolom indeks ke-6.
+ * 4. Mengisi sisa modul data menggunakan hash payload + generator xorshift64 sehingga QR selalu unik & konsisten per transaksi.
  */
 fun generateDeterministicQrMatrix(payload: String, size: Int = 25): Array<BooleanArray> {
     val matrix = Array(size) { BooleanArray(size) }
@@ -155,6 +162,7 @@ fun generateDeterministicQrMatrix(payload: String, size: Int = 25): Array<Boolea
     return matrix
 }
 
+// Halaman Step 6 Booking: simulasi pembayaran lokal menggunakan Kartu Debit/Kredit atau kode QRIS
 @Composable
 fun PaymentSimulationContent(
     paymentMethod: String, // "card" or "qris"

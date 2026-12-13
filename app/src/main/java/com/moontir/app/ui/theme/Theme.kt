@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+// Kumpulan token warna kustom Moontir yang dibagikan ke seluruh layar lewat CompositionLocal
 data class MoontirCustomColors(
     val surface: Color,
     val onSurface: Color,
@@ -34,6 +35,7 @@ data class MoontirCustomColors(
     val muted: Color
 )
 
+// Konfigurasi palet warna saat tema Gelap (Dark Mode) aktif
 val DarkCustomColors = MoontirCustomColors(
     surface = DarkSurface,
     onSurface = DarkOnSurface,
@@ -56,6 +58,7 @@ val DarkCustomColors = MoontirCustomColors(
     muted = MutedText
 )
 
+// Konfigurasi palet warna saat tema Terang (Light Mode) aktif
 val LightCustomColors = MoontirCustomColors(
     surface = LightSurface,
     onSurface = LightOnSurface,
@@ -114,6 +117,7 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
+// Objek akses cepat untuk membaca warna tema aktif: MoontirTheme.colors
 object MoontirTheme {
     val colors: MoontirCustomColors
         @Composable
@@ -121,6 +125,7 @@ object MoontirTheme {
         get() = LocalMoontirColors.current
 }
 
+// Pembungkus tema utama aplikasi yang menentukan mode gelap/terang, sensor cahaya, dan kontras status bar
 @Composable
 fun MoontirAppTheme(
     themeMode: String = "system", // "auto", "system", "dark", "light"
@@ -128,6 +133,7 @@ fun MoontirAppTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
+    // Menentukan apakah tampilan gelap aktif berdasarkan pilihan pengguna atau pembacaan sensor cahaya
     val isDark = when (themeMode) {
         "dark" -> true
         "light" -> false
@@ -138,6 +144,7 @@ fun MoontirAppTheme(
     val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
     val customColors = if (isDark) DarkCustomColors else LightCustomColors
 
+    // Menyesuaikan warna ikon status bar & navigation bar agar tetap kontras dengan latar
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -150,6 +157,7 @@ fun MoontirAppTheme(
         }
     }
 
+    // Menyediakan customColors ke seluruh hirarki Composable di bawahnya
     CompositionLocalProvider(LocalMoontirColors provides customColors) {
         MaterialTheme(
             colorScheme = colorScheme,
